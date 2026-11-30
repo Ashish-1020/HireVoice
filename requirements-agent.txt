@@ -1,0 +1,5 @@
+# Local voice simulation (Phase 3). Install on your host machine (needs mic/speakers),
+# not in the API container:  pip install -r requirements-agent.txt
+-r requirements.txt
+livekit-agents[openai,silero]~=1.9
+python-dotenv>=1.0

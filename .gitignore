@@ -1,0 +1,19 @@
+# Secrets: never commit real environment files or their backups
+.env
+.env.*
+!.env.example
+*.bak
+*.bak-*
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Local artifacts
+backups/
+scripts/*.png
+*.log

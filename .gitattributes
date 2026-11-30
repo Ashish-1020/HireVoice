@@ -1,0 +1,4 @@
+# Store text files with LF line endings (scripts must run on Linux servers/containers)
+* text=auto eol=lf
+*.png binary
+*.jpg binary

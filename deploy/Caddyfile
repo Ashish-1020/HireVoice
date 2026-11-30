@@ -1,0 +1,26 @@
+{$DOMAIN} {
+	encode gzip
+
+	# /metrics is for your Prometheus only (also bearer-token protected in the app).
+	@metrics path /metrics
+	respond @metrics 404
+
+	# HTTP API, webhooks and the Exotel media WebSocket (Caddy proxies
+	# WebSocket upgrades automatically). Long timeouts: calls last minutes.
+	reverse_proxy api:8000 {
+		flush_interval -1
+		transport http {
+			read_timeout 70m
+			write_timeout 70m
+		}
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+	log {
+		output stdout
+		format json
+	}
+}

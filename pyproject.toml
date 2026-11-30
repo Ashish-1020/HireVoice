@@ -1,0 +1,29 @@
+[project]
+name = "hirevoice"
+version = "1.0.0"
+requires-python = ">=3.12"
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["migrations/versions"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "ASYNC", "S"]
+ignore = [
+    "B008",    # FastAPI Depends()/Query() in defaults is idiomatic
+    "UP007",   # keep Union syntax in generated migrations/templates
+    "S101",    # assert is fine in tests
+    "S105",    # constants named *_password/*token in demo scripts
+    "S311",    # random is used only for test data
+    "E501",    # long lines: readability over hard wrapping (120 is a guide)
+    "ASYNC109", # explicit timeout params are deliberate in the media bridge
+    "ASYNC110", # short deadline-bounded polling loops are intentional
+    "UP046",   # keep typing.Generic for pydantic generic models
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S", "B017"]
+"scripts/**" = ["E402", "S603", "S108"]
+"app/agents/recruiter_agent.py" = ["E402"]
+"migrations/env.py" = ["E402"]

@@ -1,0 +1,37 @@
+groups:
+  - name: hirevoice
+    rules:
+      - alert: HireVoiceApiDown
+        expr: up{job="hirevoice"} == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations: {summary: "HireVoice API is not being scraped"}
+
+      - alert: HireVoiceHigh5xxRate
+        expr: sum(rate(hirevoice_http_requests_total{status=~"5.."}[5m])) / sum(rate(hirevoice_http_requests_total[5m])) > 0.05
+        for: 5m
+        labels: {severity: warning}
+        annotations: {summary: "More than 5% of API requests are failing"}
+
+      - alert: HireVoiceSlowAgentResponses
+        # Conversations feel unnatural above ~1.5 s from end of speech to reply.
+        expr: histogram_quantile(0.95, sum(rate(hirevoice_agent_response_latency_seconds_bucket[10m])) by (le)) > 1.5
+        for: 10m
+        labels: {severity: warning}
+        annotations: {summary: "p95 agent response latency above 1.5 s"}
+
+      - alert: HireVoiceManyIncompleteCalls
+        expr: sum(increase(hirevoice_call_outcomes_total{outcome=~"incomplete|failed"}[30m])) / sum(increase(hirevoice_call_outcomes_total[30m])) > 0.3
+        for: 15m
+        labels: {severity: warning}
+        annotations: {summary: "Over 30% of calls end incomplete/failed (telephony or model problems?)"}
+
+      - alert: HireVoiceRealtimeReconnectFailures
+        expr: increase(hirevoice_realtime_reconnects_total{result="failed"}[15m]) > 0
+        labels: {severity: warning}
+        annotations: {summary: "OpenAI Realtime connection could not be recovered during a call"}
+
+      - alert: HireVoiceWebhookErrors
+        expr: increase(hirevoice_webhooks_total{result=~"error|rejected"}[15m]) > 5
+        labels: {severity: warning}
+        annotations: {summary: "Exotel webhooks failing or arriving with invalid tokens"}

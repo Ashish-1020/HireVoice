@@ -1,0 +1,74 @@
+# Production overrides:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+#
+# * Caddy terminates TLS (automatic Let's Encrypt) for https:// and wss://,
+#   which Exotel needs to reach the webhooks and the media WebSocket.
+# * Postgres / Redis / API are NOT published on the host.
+# * Lean image (no test tools), resource limits, long stop grace period so
+#   live calls finish before a container is replaced.
+services:
+  db:
+    ports: !reset []
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes: !override
+      - pgdata:/var/lib/postgresql/data
+    deploy:
+      resources:
+        limits: {memory: 1g}
+
+  redis:
+    ports: !reset []
+    deploy:
+      resources:
+        limits: {memory: 256m}
+
+  migrate:
+    build: &prod_build
+      context: .
+      args:
+        INSTALL_DEV: "false"
+    environment:
+      ENVIRONMENT: production
+
+  api:
+    build: *prod_build
+    ports: !reset []
+    environment:
+      ENVIRONMENT: production
+      WEB_CONCURRENCY: "1"  # scale with more containers, not workers
+      TEST_DATABASE_URL: ""
+    restart: unless-stopped
+    stop_grace_period: 10m
+    deploy:
+      resources:
+        limits: {memory: 1g}
+
+  worker:
+    build: *prod_build
+    environment:
+      ENVIRONMENT: production
+
+  # No dev mail catcher in production: configure SMTP_* in .env.
+  mailpit:
+    profiles: ["dev-only"]
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN, e.g. hirevoice.example.com}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  caddy_data:
+  caddy_config:

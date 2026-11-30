@@ -1,0 +1,16 @@
+# Example Prometheus config. Run Prometheus on the same Docker network (or
+# point it at the API) and keep METRICS_TOKEN in a file readable only by it.
+global:
+  scrape_interval: 15s
+
+rule_files:
+  - alerts.yml
+
+scrape_configs:
+  - job_name: hirevoice
+    metrics_path: /metrics
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/hirevoice_metrics_token
+    static_configs:
+      - targets: ["api:8000"]

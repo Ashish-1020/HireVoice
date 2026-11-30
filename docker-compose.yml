@@ -1,0 +1,97 @@
+# Development stack. Production: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-hirevoice}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hirevoice_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-hirevoice}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./scripts/init-test-db.sql:/docker-entrypoint-initdb.d/01-init-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # One-shot: apply database migrations before the API starts.
+  migrate:
+    build: &build
+      context: .
+      args:
+        INSTALL_DEV: "true"
+    env_file: .env
+    environment: &internal
+      POSTGRES_HOST: db
+      REDIS_URL: redis://redis:6379/0
+      # Email: dev default is the local Mailpit inbox (http://localhost:8025).
+      # Set these in .env to use a real SMTP server instead.
+      EMAIL_PROVIDER: ${EMAIL_PROVIDER:-smtp}
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_SECURITY: ${SMTP_SECURITY:-none}
+    command: ["alembic", "upgrade", "head"]
+    healthcheck:
+      disable: true
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    build: *build
+    env_file: .env
+    environment:
+      <<: *internal
+      WEB_CONCURRENCY: "1"
+      TEST_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-hirevoice}:${POSTGRES_PASSWORD:-hirevoice_dev_password}@db:5432/hirevoice_test
+    ports:
+      - "8000:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  # Stale-call recovery + data-retention purge (no automatic redialing).
+  worker:
+    build: *build
+    env_file: .env
+    environment: *internal
+    command: ["python", "-m", "app.workers.maintenance"]
+    healthcheck:
+      disable: true  # no HTTP server in this container
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  # Development mail catcher: every email HireVoice sends lands here, nothing
+  # reaches real inboxes. Inbox UI: http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:v1.21
+    restart: unless-stopped
+    ports:
+      - "8025:8025"
+
+volumes:
+  pgdata:
+  redisdata:

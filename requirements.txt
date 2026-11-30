@@ -1,0 +1,28 @@
+﻿# --- Web / API ---
+fastapi>=0.115,<1.0
+uvicorn[standard]>=0.32,<1.0
+python-multipart>=0.0.18
+
+# --- Validation / configuration ---
+pydantic>=2.9,<3.0
+pydantic-settings>=2.6,<3.0
+email-validator>=2.2,<3.0
+
+# --- Database ---
+SQLAlchemy[asyncio]>=2.0.36,<2.1
+asyncpg>=0.30,<1.0
+alembic>=1.14,<2.0
+
+# --- Cache / coordination ---
+redis>=5.2,<7.0
+
+# --- Auth ---
+PyJWT>=2.9,<3.0
+
+# --- Telephony / realtime voice ---
+httpx>=0.28,<1.0
+websockets>=13.0,<16.0
+numpy>=1.26,<3.0
+
+# --- Monitoring ---
+prometheus-client>=0.21,<1.0
